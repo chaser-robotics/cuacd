@@ -9,6 +9,10 @@ The CUDA fatbin is built separately (nvcc, any platform) and shipped as
 package data next to the extension (cuacd/kernels.fatbin); it is pure GPU
 code, so wheels for other platforms reuse a fatbin built anywhere else.
 Pass CUACD_FATBIN=<path> to stage a prebuilt one instead of running nvcc.
+Set CUACD_LINE_INFO=1 to compile source line information into the kernels
+(profilers, compute-sanitizer); it names the toolkit headers by their path in
+the build environment and their file times, so a fatbin built without it is
+the same bytes on every build of one commit.
 
 Metadata lives in pyproject.toml.
 
@@ -142,6 +146,8 @@ def _compile_fatbin(cuda_home, _unused_cu_file, fatbin_file, build_dir):
         extra_defines.append("-DCUACD_LEAK_PROBE")
     if os.environ.get("CUACD_SERIAL_MERGE"):
         extra_defines.append("-DBT_SERIAL_MERGE")
+    if os.environ.get("CUACD_LINE_INFO"):
+        extra_defines.append("--generate-line-info")
     if os.environ.get("CUACD_MEMCHECK"):
         extra_defines.append("-fdevice-sanitize=memcheck")
 
@@ -167,7 +173,7 @@ def _compile_fatbin(cuda_home, _unused_cu_file, fatbin_file, build_dir):
         obj = os.path.join(build_dir, name.replace(".cu", ".o"))
         proc = subprocess.Popen([
             nvcc, src, "-rdc=true", "-dc", "-O3", "--use_fast_math",
-            "--generate-line-info", "-Xptxas=-v",
+            "-Xptxas=-v",
             *extra_defines,
             *gencode, "-o", obj,
         ])
